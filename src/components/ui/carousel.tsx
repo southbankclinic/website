@@ -63,17 +63,32 @@ const Carousel = React.forwardRef<
       },
       plugins
     )
-    const [canScrollPrev, setCanScrollPrev] = React.useState(false)
-    const [canScrollNext, setCanScrollNext] = React.useState(false)
+    const subscribeToScrollChanges = React.useCallback(
+      (onScrollChange: () => void) => {
+        if (!api) {
+          return () => {}
+        }
 
-    const onSelect = React.useCallback((api: CarouselApi) => {
-      if (!api) {
-        return
-      }
+        api.on("reInit", onScrollChange)
+        api.on("select", onScrollChange)
 
-      setCanScrollPrev(api.canScrollPrev())
-      setCanScrollNext(api.canScrollNext())
-    }, [])
+        return () => {
+          api.off("reInit", onScrollChange)
+          api.off("select", onScrollChange)
+        }
+      },
+      [api]
+    )
+    const canScrollPrev = React.useSyncExternalStore(
+      subscribeToScrollChanges,
+      () => api?.canScrollPrev() ?? false,
+      () => false
+    )
+    const canScrollNext = React.useSyncExternalStore(
+      subscribeToScrollChanges,
+      () => api?.canScrollNext() ?? false,
+      () => false
+    )
 
     const scrollPrev = React.useCallback(() => {
       api?.scrollPrev()
@@ -103,20 +118,6 @@ const Carousel = React.forwardRef<
 
       setApi(api)
     }, [api, setApi])
-
-    React.useEffect(() => {
-      if (!api) {
-        return
-      }
-
-      onSelect(api)
-      api.on("reInit", onSelect)
-      api.on("select", onSelect)
-
-      return () => {
-        api?.off("select", onSelect)
-      }
-    }, [api, onSelect])
 
     return (
       <CarouselContext.Provider
